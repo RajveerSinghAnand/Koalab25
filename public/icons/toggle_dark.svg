@@ -1,0 +1,34 @@
+<svg width="182" height="78" viewBox="0 0 182 78" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_i_114_386)">
+<rect width="182" height="78" rx="39" fill="#6760B5"/>
+</g>
+<g filter="url(#filter1_d_114_386)">
+<circle cx="138.5" cy="39.5" r="29.5" fill="url(#paint0_linear_114_386)"/>
+</g>
+<defs>
+<filter id="filter0_i_114_386" x="0" y="0" width="182" height="94" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feMorphology radius="8" operator="dilate" in="SourceAlpha" result="effect1_innerShadow_114_386"/>
+<feOffset dy="16"/>
+<feGaussianBlur stdDeviation="16"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.0470588 0 0 0 0 0.0470588 0 0 0 0 0.0509804 0 0 0 0.4 0"/>
+<feBlend mode="normal" in2="shape" result="effect1_innerShadow_114_386"/>
+</filter>
+<filter id="filter1_d_114_386" x="105.629" y="5.78571" width="69.1143" height="69.1143" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="1.68571" dy="0.842857"/>
+<feGaussianBlur stdDeviation="2.52857"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_114_386"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_114_386" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_114_386" x1="138.5" y1="10" x2="138.5" y2="69" gradientUnits="userSpaceOnUse">
+<stop stop-color="#F2F5FF"/>
+<stop offset="1" stop-color="#736FAC"/>
+</linearGradient>
+</defs>
+</svg>

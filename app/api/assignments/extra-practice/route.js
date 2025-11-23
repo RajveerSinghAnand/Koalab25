@@ -1,0 +1,215 @@
+import { NextResponse } from 'next/server';
+import { readFile, writeFile, mkdir } from 'fs/promises';
+import { join } from 'path';
+import { existsSync } from 'fs';
+import { prisma } from '@/utils/prisma';
+import { getCurrentUser } from '@/utils/auth';
+import { generateExtraPractice } from '@/utils/claude';
+import { buildContextForChat } from '@/utils/claude-context';
+
+// POST /api/assignments/extra-practice - Generate extra practice questions from a file
+export async function POST(request) {
+  try {
+    const user = await getCurrentUser(request);
+    
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const { fileId, fileUrl, fileName, additionalTopics, assignmentId } = body;
+
+    if (!fileId && !fileUrl) {
+      return NextResponse.json(
+        { error: 'File ID or URL is required' },
+        { status: 400 }
+      );
+    }
+
+    const userId = user.id;
+
+    // Try to get file from database
+    let file = null;
+    let fileContent = '';
+    let actualFileName = fileName || 'document';
+
+    try {
+      if (fileId) {
+        file = await prisma.file.findFirst({
+          where: {
+            id: fileId,
+            ownerId: userId,
+          },
+        });
+
+        if (file) {
+          actualFileName = file.metadata?.originalName || file.path?.split('/').pop() || 'document';
+          // Read file from filesystem
+          const filePath = join(process.cwd(), file.path);
+          try {
+            const buffer = await readFile(filePath);
+            // Check if it's a PDF - if so, keep as buffer; otherwise convert to text
+            const isPdf = actualFileName.toLowerCase().endsWith('.pdf') || buffer.toString('utf-8', 0, 4) === '%PDF';
+            if (isPdf) {
+              // Keep PDF as buffer for Claude's document API
+              fileContent = buffer;
+            } else {
+              // Convert text files to string
+              fileContent = buffer.toString('utf-8');
+            }
+          } catch (readError) {
+            console.warn('Error reading file:', readError);
+            // If file doesn't exist locally, try to fetch from URL
+            if (file.path && file.path.startsWith('http')) {
+              const response = await fetch(file.path);
+              const arrayBuffer = await response.arrayBuffer();
+              const buffer = Buffer.from(arrayBuffer);
+              const isPdf = actualFileName.toLowerCase().endsWith('.pdf') || buffer.toString('utf-8', 0, 4) === '%PDF';
+              fileContent = isPdf ? buffer : buffer.toString('utf-8');
+            } else {
+              throw new Error('Could not read file content');
+            }
+          }
+        }
+      } else if (fileUrl) {
+        // If fileUrl is provided, try to fetch it
+        try {
+          const response = await fetch(fileUrl);
+          const arrayBuffer = await response.arrayBuffer();
+          const buffer = Buffer.from(arrayBuffer);
+          const isPdf = actualFileName.toLowerCase().endsWith('.pdf') || buffer.toString('utf-8', 0, 4) === '%PDF';
+          fileContent = isPdf ? buffer : buffer.toString('utf-8');
+        } catch (fetchError) {
+          // If it's a local path, try to read it
+          if (fileUrl.startsWith('uploads/')) {
+            const filePath = join(process.cwd(), fileUrl);
+            const buffer = await readFile(filePath);
+            const isPdf = actualFileName.toLowerCase().endsWith('.pdf') || buffer.toString('utf-8', 0, 4) === '%PDF';
+            fileContent = isPdf ? buffer : buffer.toString('utf-8');
+          } else {
+            throw new Error('Could not fetch file content');
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error reading file:', error);
+      return NextResponse.json(
+        { error: 'Could not read file content. Please ensure the file is accessible.' },
+        { status: 500 }
+      );
+    }
+
+    // Check if fileContent is valid (either string or buffer)
+    const isEmpty = Buffer.isBuffer(fileContent) 
+      ? fileContent.length === 0 
+      : (!fileContent || fileContent.trim().length === 0);
+    
+    if (isEmpty) {
+      return NextResponse.json(
+        { error: 'File content is empty or could not be read' },
+        { status: 400 }
+      );
+    }
+
+    // Build database context
+    let databaseContext = '';
+    try {
+      databaseContext = await buildContextForChat('assignments', {
+        userId,
+        assignmentId
+      });
+    } catch (error) {
+      console.warn('Error building database context:', error);
+      // Continue without context
+    }
+
+    // Generate extra practice questions
+    try {
+      console.log('[Extra Practice] Starting generation...');
+      const startTime = Date.now();
+      
+      const practiceQuestions = await generateExtraPractice(
+        fileContent,
+        actualFileName,
+        additionalTopics || '',
+        databaseContext
+      );
+      
+      const generationTime = ((Date.now() - startTime) / 1000).toFixed(2);
+      console.log(`[Extra Practice] ✅ Generation completed in ${generationTime}s`);
+      console.log(`[Extra Practice] Response length: ${practiceQuestions.length} characters`);
+
+      // Save the extra practice as an HTML file
+      const uploadsDir = join(process.cwd(), 'uploads', userId);
+      if (!existsSync(uploadsDir)) {
+        await mkdir(uploadsDir, { recursive: true });
+      }
+
+      // Generate unique filename
+      const timestamp = Date.now();
+      const baseFileName = actualFileName.replace(/\.[^/.]+$/, ''); // Remove extension
+      const htmlFileName = `${timestamp}-${baseFileName} - Extra Practice.html`;
+      const filePath = join(uploadsDir, htmlFileName);
+      const relativePath = `uploads/${userId}/${htmlFileName}`;
+
+      // Save HTML content to file
+      await writeFile(filePath, practiceQuestions, 'utf-8');
+      const fileSize = Buffer.byteLength(practiceQuestions, 'utf-8');
+
+      // Save file metadata to database
+      let savedFile;
+      try {
+        savedFile = await prisma.file.create({
+          data: {
+            path: relativePath,
+            type: 'AI_GENERATED',
+            metadata: {
+              originalName: `${baseFileName} - Extra Practice.html`,
+              size: fileSize,
+              mimeType: 'text/html',
+            },
+            ownerId: userId,
+            assignmentId: assignmentId || null,
+          },
+        });
+      } catch (dbError) {
+        console.warn('Database error saving extra practice file:', dbError);
+        // If database fails, still return the file info for manual saving
+        savedFile = {
+          id: `file-${timestamp}`,
+          path: relativePath,
+          type: 'AI_GENERATED',
+          metadata: {
+            originalName: `${baseFileName} - Extra Practice.html`,
+            size: fileSize,
+            mimeType: 'text/html',
+          },
+          createdAt: new Date().toISOString(),
+        };
+      }
+      
+      return NextResponse.json({
+        practiceQuestions,
+        fileName: actualFileName,
+        file: savedFile,
+        success: true
+      });
+    } catch (error) {
+      console.error('Error generating extra practice:', error);
+      return NextResponse.json(
+        { error: error.message || 'Failed to generate extra practice questions' },
+        { status: 500 }
+      );
+    }
+  } catch (error) {
+    console.error('Error in extra practice generation:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to generate extra practice questions' },
+      { status: 500 }
+    );
+  }
+}
+

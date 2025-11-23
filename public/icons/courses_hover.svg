@@ -1,0 +1,18 @@
+<svg width="72" height="66" viewBox="0 0 72 66" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_d_153_77)">
+<circle cx="35.5" cy="31.5" r="26.5" fill="#EA477B"/>
+<path d="M37.2856 19.4787C37.1628 19.4776 37.0249 19.4776 36.8674 19.4776H31.1145C29.6744 19.4776 28.9538 19.4776 28.4037 19.7579C27.9199 20.0044 27.5268 20.3975 27.2803 20.8813C27 21.4314 27 22.152 27 23.5921V38.5062C27 39.9463 27 40.666 27.2803 41.216C27.5268 41.6998 27.9199 42.0936 28.4037 42.3401C28.9532 42.6201 29.673 42.6201 31.1103 42.6201L40.8895 42.6201C42.3268 42.6201 43.0455 42.6201 43.595 42.3401C44.0788 42.0936 44.4732 41.6998 44.7198 41.216C44.9997 40.6665 44.9997 39.9478 44.9997 38.5105V27.6105C44.9997 27.4527 44.9997 27.3147 44.9985 27.1918M37.2856 19.4787C37.6528 19.4821 37.8851 19.4954 38.1069 19.5486C38.3693 19.6116 38.6199 19.7158 38.85 19.8568C39.1094 20.0157 39.3322 20.2385 39.7766 20.6829L43.795 24.7014C44.2398 25.1461 44.4609 25.3678 44.6199 25.6273C44.7609 25.8574 44.8652 26.1083 44.9282 26.3706C44.9814 26.5923 44.9951 26.8247 44.9985 27.1918M37.2856 19.4787V23.0775C37.2856 24.5177 37.2856 25.2372 37.5658 25.7873C37.8124 26.2711 38.2055 26.6653 38.6893 26.9118C39.2388 27.1918 39.9585 27.1918 41.3958 27.1918H44.9985M44.9985 27.1918H45" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<defs>
+<filter id="filter0_d_153_77" x="-4" y="0" width="79.4448" height="71.5224" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="4"/>
+<feGaussianBlur stdDeviation="2"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_153_77"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_153_77" result="shape"/>
+</filter>
+</defs>
+</svg>

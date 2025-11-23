@@ -1,0 +1,327 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -------------------------------------------------------------
+// ENUMS
+// -------------------------------------------------------------
+enum FileType {
+  GENERIC
+  NOTE
+  ASSIGNMENT_INSTRUCTION
+  ASSIGNMENT_SUBMISSION
+  COURSE_MATERIAL
+  PROBLEM_SET
+  MEETING_NOTES
+  AI_GENERATED
+}
+
+enum AssignmentTargetType {
+  USER
+  GROUP
+}
+
+enum AvailabilityType {
+  PREFERRED
+  AVAILABLE
+  UNAVAILABLE
+}
+
+enum EventSource {
+  USER
+  GROUP
+  AI_DETECTED
+}
+
+enum MessageSenderType {
+  USER
+  AI
+}
+
+enum AIContentType {
+  SUMMARY
+  MEETING_NOTES
+  DEADLINE_DETECTED
+  PROBLEM_SET
+  PRACTICE_QUESTIONS
+  COURSE_SUMMARY
+}
+
+enum GroupRole {
+  MEMBER
+  MANAGER
+  OWNER
+}
+
+enum Mood {
+  TERRIBLE
+  BAD
+  NEUTRAL
+  GOOD
+  GREAT
+}
+
+// -------------------------------------------------------------
+// CORE ENTITIES
+// -------------------------------------------------------------
+model User {
+  id       String @id @default(cuid())
+  email    String @unique
+  name     String
+  passHash String
+
+  // Sessions for login / refresh tokens
+  sessions Session[]
+
+  profilePicId String? @unique
+  profilePic   File?   @relation("UserProfilePic", fields: [profilePicId], references: [id])
+
+  groups       GroupMember[]
+  courses      CourseEnrollment[]
+  files        File[]                  @relation("UserFiles")
+  assignments  Assignment[]            @relation("UserAssignments")
+  messages     ChatMessage[]
+  events       CalendarEvent[]         @relation("UserEvents")
+  availability UserAvailabilityBlock[] @relation("UserAvailability")
+  moodEntries  MoodEntry[]             @relation("UserMoodEntries")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  expires   DateTime // absolute expiration
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// GROUPS & COLLABORATION
+model Group {
+  id           String          @id @default(cuid())
+  name         String
+  profilePicId String?         @unique
+  profilePic   File?           @relation("GroupProfilePic", fields: [profilePicId], references: [id])
+  members      GroupMember[]
+  chat         GroupChat?
+  files        File[]          @relation("GroupFiles")
+  events       CalendarEvent[] @relation("GroupEvents")
+  assignments  Assignment[]    @relation("GroupAssignments")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GroupMember {
+  id   String    @id @default(cuid())
+  role GroupRole @default(MEMBER)
+
+  userId  String
+  groupId String
+
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+}
+
+model GroupChat {
+  id      String @id @default(cuid())
+  groupId String @unique
+
+  messages ChatMessage[]
+
+  group Group @relation(fields: [groupId], references: [id])
+}
+
+model ChatMessage {
+  id         String            @id @default(cuid())
+  chatId     String
+  senderId   String?
+  senderType MessageSenderType
+  content    String
+
+  aiContent AIContent?
+
+  createdAt DateTime @default(now())
+
+  chat   GroupChat @relation(fields: [chatId], references: [id])
+  sender User?     @relation(fields: [senderId], references: [id])
+}
+
+// AI CONTENT
+model AIContent {
+  id   String        @id @default(cuid())
+  type AIContentType
+  data Json
+
+  fileId String? @unique
+  file   File?   @relation("AIGenFile", fields: [fileId], references: [id])
+
+  messageId String?      @unique
+  message   ChatMessage? @relation(fields: [messageId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+// FILE SYSTEM
+model File {
+  id       String   @id @default(cuid())
+  path     String
+  type     FileType
+  metadata Json?
+
+  ownerId String?
+  owner   User?   @relation("UserFiles", fields: [ownerId], references: [id])
+
+  groupId String?
+  group   Group?  @relation("GroupFiles", fields: [groupId], references: [id])
+
+  aiContent AIContent? @relation("AIGenFile")
+
+  courseId String?
+  course   Course? @relation("CourseFiles", fields: [courseId], references: [id])
+
+  assignmentId String?
+  assignment   Assignment? @relation("AssignmentFiles", fields: [assignmentId], references: [id])
+
+  // for profile picture relations
+  userProfilePic  User?  @relation("UserProfilePic")
+  groupProfilePic Group? @relation("GroupProfilePic")
+
+  createdAt DateTime @default(now())
+}
+
+// COURSES & ASSIGNMENTS
+model Course {
+  id   String @id @default(cuid())
+  name String
+  code String
+
+  enrollments CourseEnrollment[]
+  assignments Assignment[]
+  files       File[]             @relation("CourseFiles")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CourseEnrollment {
+  id       String @id @default(cuid())
+  userId   String
+  courseId String
+
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+}
+
+model Assignment {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  dueDate     DateTime?
+
+  courseId String?
+  course   Course? @relation(fields: [courseId], references: [id])
+
+  targetType AssignmentTargetType
+  userId     String?
+  groupId    String?
+
+  user  User?  @relation("UserAssignments", fields: [userId], references: [id])
+  group Group? @relation("GroupAssignments", fields: [groupId], references: [id])
+
+  files File[] @relation("AssignmentFiles")
+
+  events CalendarEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// -------------------------------------------------------------
+// CALENDAR
+// -------------------------------------------------------------
+model CalendarEvent {
+  id     String      @id @default(cuid())
+  title  String
+  start  DateTime
+  end    DateTime
+  source EventSource
+
+  userId       String?
+  groupId      String?
+  assignmentId String?
+
+  user       User?       @relation("UserEvents", fields: [userId], references: [id])
+  group      Group?      @relation("GroupEvents", fields: [groupId], references: [id])
+  assignment Assignment? @relation(fields: [assignmentId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model UserAvailabilityBlock {
+  id     String @id @default(uuid())
+  user   User   @relation("UserAvailability", fields: [userId], references: [id])
+  userId String
+
+  // Time block within a day
+  startTime DateTime
+  endTime   DateTime
+
+  // User priority
+  preference AvailabilityType
+
+  // Optional recurrence pattern
+  recurrence UserAvailabilityRecurrence?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserAvailabilityRecurrence {
+  id                  String                @id @default(uuid())
+  availabilityBlock   UserAvailabilityBlock @relation(fields: [availabilityBlockId], references: [id])
+  availabilityBlockId String                @unique
+
+  // How many units between repeats:
+  // 1 = weekly, 2 = every other week, 3 = every 3 weeks
+  interval Int @default(1)
+
+  // Which weekdays recur
+  monday    Boolean @default(false)
+  tuesday   Boolean @default(false)
+  wednesday Boolean @default(false)
+  thursday  Boolean @default(false)
+  friday    Boolean @default(false)
+  saturday  Boolean @default(false)
+  sunday    Boolean @default(false)
+
+  // Optional anchor date (needed for multi-weekly patterns)
+  startDate DateTime?
+}
+
+// -------------------------------------------------------------
+// MOOD TRACKING & JOURNALING
+// -------------------------------------------------------------
+model MoodEntry {
+  id       String   @id @default(cuid())
+  userId   String
+  date     DateTime @db.Date // Date only (no time)
+  mood     Mood?
+  journal  String?  @db.Text
+
+  user User @relation("UserMoodEntries", fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date]) // One entry per user per day
+  @@index([userId, date])
+}
